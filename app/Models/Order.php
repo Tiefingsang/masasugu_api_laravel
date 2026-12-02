@@ -9,6 +9,21 @@ class Order extends Model
 {
     use HasFactory;
 
+    // protected $fillable = [
+    //     'user_id',
+    //     'company_id',
+    //     'total',
+    //     'subtotal',
+    //     'platform_fee_total',
+    //     'gateway_fee_total',
+    //     'currency',
+    //     'country',
+    //     'paid_at',
+    //     'status',
+    //     'payment_status',
+    //     'payment_method',
+    // ];
+
     protected $fillable = [
         'user_id',
         'company_id',
@@ -22,6 +37,12 @@ class Order extends Model
         'status',
         'payment_status',
         'payment_method',
+        //  Nouveaux champs de livraison
+        'customer_name',
+        'customer_phone',
+        'customer_address',
+        'customer_city',
+        'customer_email',
     ];
 
     protected $casts = [

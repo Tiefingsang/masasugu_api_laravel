@@ -31,11 +31,24 @@ class OrderController extends Controller
 
             // ⚠️ IMPORTANT : On ne demande PLUS le total au client
             // → Le backend le calcule avec ses propres prix (sécurité)
+            // $request->validate([
+            //     'items'              => 'required|array|min:1',
+            //     'items.*.product_id' => 'required|integer|exists:products,id',
+            //     'items.*.quantity'   => 'required|integer|min:1',
+            //     'payment_method'     => 'nullable|string|max:50',
+            // ]);
+
             $request->validate([
                 'items'              => 'required|array|min:1',
                 'items.*.product_id' => 'required|integer|exists:products,id',
                 'items.*.quantity'   => 'required|integer|min:1',
                 'payment_method'     => 'nullable|string|max:50',
+                //  Nouveaux champs de livraison
+                'customer_name'      => 'nullable|string|max:255',
+                'customer_phone'     => 'nullable|string|max:50',
+                'customer_address'   => 'nullable|string',
+                'customer_city'      => 'nullable|string|max:100',
+                'customer_email'     => 'nullable|email|max:255',
             ]);
 
             $user = Auth::user();
@@ -106,9 +119,20 @@ class OrderController extends Controller
             $order = DB::transaction(function () use ($user, $firstCompanyId, $total, $request, $itemsData) {
 
                 // 2a. Commande principale
+                // $order = Order::create([
+                //     'user_id'        => $user->id,
+                //     'company_id'     => $firstCompanyId, // Rétrocompatibilité
+                //     'total'          => $total,
+                //     'subtotal'       => $total,
+                //     'status'         => 'pending',
+                //     'payment_status' => 'unpaid',
+                //     'payment_method' => $request->payment_method ?? 'pending',
+                //     'currency'       => 'XOF',
+                //     'country'        => $user->country ?? 'ML',
+                // ]);
                 $order = Order::create([
                     'user_id'        => $user->id,
-                    'company_id'     => $firstCompanyId, // Rétrocompatibilité
+                    'company_id'     => $firstCompanyId,
                     'total'          => $total,
                     'subtotal'       => $total,
                     'status'         => 'pending',
@@ -116,6 +140,12 @@ class OrderController extends Controller
                     'payment_method' => $request->payment_method ?? 'pending',
                     'currency'       => 'XOF',
                     'country'        => $user->country ?? 'ML',
+                    // ✅ Champs de livraison (fallback sur le profil utilisateur si vide)
+                    'customer_name'    => $request->customer_name ?? $user->name,
+                    'customer_phone'   => $request->customer_phone ?? $user->phone,
+                    'customer_address' => $request->customer_address,
+                    'customer_city'    => $request->customer_city,
+                    'customer_email'   => $request->customer_email ?? $user->email,
                 ]);
 
                 Log::info('✅ Commande créée', ['order_id' => $order->id]);
@@ -255,12 +285,25 @@ class OrderController extends Controller
     // ═══════════════════════════════════════════════════════════
     // 📋 LISTE DES COMMANDES (acheteur)
     // ═══════════════════════════════════════════════════════════
+    // public function index(Request $request)
+    // {
+    //     $user = Auth::user();
+    //     if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+    //     $orders = Order::with(['items.product'])
+    //         ->where('user_id', $user->id)
+    //         ->orderBy('created_at', 'desc')
+    //         ->get();
+
+    //     return response()->json(['orders' => $orders]);
+    // }
+
     public function index(Request $request)
     {
         $user = Auth::user();
         if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
 
-        $orders = Order::with(['items.product'])
+        $orders = Order::with(['items.product', 'user']) // ✅ ajouter 'user'
             ->where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
             ->get();

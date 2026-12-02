@@ -41,7 +41,7 @@ class Company extends Model
         'shop_category_id',
     ];
 
-    // ✅ Un seul $casts, fusionné
+    //  Un seul $casts, fusionné
     protected $casts = [
         'certification_documents' => 'array',
         'payment_methods' => 'array',
