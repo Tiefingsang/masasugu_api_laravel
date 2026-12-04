@@ -170,5 +170,31 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
 
+    /**
+     * Boutiques où l'utilisateur est livreur
+     */
+    public function companiesAsLivreur()
+    {
+        return $this->belongsToMany(Company::class, 'company_livreur')
+            ->withTimestamps();
+    }
+
+    /**
+     * Commandes assignées à ce livreur
+     */
+    public function deliveries()
+    {
+        return $this->hasMany(Order::class, 'livreur_id');
+    }
+
+    /**
+     * Vérifie si l'utilisateur est livreur
+     */
+    public function isLivreur(): bool
+    {
+        return $this->role === 'livreur';
+    }
+
+
 
 }

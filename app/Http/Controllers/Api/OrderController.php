@@ -633,4 +633,97 @@ class OrderController extends Controller
         }
     }
 
+
+    public function updateDelivery(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+        $order = Order::findOrFail($id);
+
+        if ($order->user_id !== $user->id) {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        $validated = $request->validate([
+            'customer_name'    => 'required|string|max:255',
+            'customer_phone'   => 'required|string|max:50',
+            'customer_address' => 'required|string',
+            'customer_city'    => 'required|string|max:100',
+            'customer_email'   => 'nullable|email|max:255',
+        ]);
+
+        $order->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Infos de livraison mises à jour',
+            'order' => $order->fresh(),
+        ]);
+    }
+
+
+    /**
+ * Assigner un livreur à une commande
+ */
+public function assignLivreur(Request $request, $id)
+{
+    $user = Auth::user();
+    if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+    $order = Order::with(['items.product', 'company'])->findOrFail($id);
+
+    // ✅ Vérifier que l'utilisateur est le vendeur de la commande
+    $isSeller = $order->items->contains('seller_id', $user->id);
+    $isAdmin = $user->role === 'admin';
+
+    if (!$isSeller && !$isAdmin) {
+        return response()->json(['message' => 'Non autorisé'], 403);
+    }
+
+    $validated = $request->validate([
+        'livreur_id' => 'required|exists:users,id',
+    ]);
+
+    $livreur = User::findOrFail($validated['livreur_id']);
+
+    // ✅ Vérifier que le livreur appartient à la boutique
+    $companyId = $order->items->first()->company_id ?? $order->company_id;
+    $company = Company::find($companyId);
+
+    if (!$company || !$company->livreurs()->where('users.id', $livreur->id)->exists()) {
+        return response()->json([
+            'message' => 'Ce livreur n\'appartient pas à votre boutique.'
+        ], 400);
+    }
+
+    // ✅ Assigner
+    $order->livreur_id = $livreur->id;
+    $order->assigned_at = now();
+    $order->save();
+
+    // 🔔 Notifier le livreur
+    try {
+        $fcm = new FcmService();
+        $fcm->sendToUser(
+            $livreur,
+            "Nouvelle livraison assignée 🛵",
+            "La commande #{$order->id} est prête à être livrée.",
+            ['type' => 'delivery_assigned', 'order_id' => (string) $order->id]
+        );
+        Log::info('✅ Notification livreur envoyée', [
+            'order_id' => $order->id,
+            'livreur_id' => $livreur->id,
+        ]);
+    } catch (\Exception $e) {
+        Log::warning('⚠️ Erreur FCM livreur', ['error' => $e->getMessage()]);
+    }
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Livreur assigné avec succès',
+        'order' => $order->fresh()->load('livreur'),
+    ]);
+}
+
 }

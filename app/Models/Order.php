@@ -9,21 +9,6 @@ class Order extends Model
 {
     use HasFactory;
 
-    // protected $fillable = [
-    //     'user_id',
-    //     'company_id',
-    //     'total',
-    //     'subtotal',
-    //     'platform_fee_total',
-    //     'gateway_fee_total',
-    //     'currency',
-    //     'country',
-    //     'paid_at',
-    //     'status',
-    //     'payment_status',
-    //     'payment_method',
-    // ];
-
     protected $fillable = [
         'user_id',
         'company_id',
@@ -37,7 +22,8 @@ class Order extends Model
         'status',
         'payment_status',
         'payment_method',
-        //  Nouveaux champs de livraison
+        'livreur_id',
+        'assigned_at',
         'customer_name',
         'customer_phone',
         'customer_address',
@@ -59,6 +45,11 @@ class Order extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function livreur()
+    {
+        return $this->belongsTo(User::class, 'livreur_id');
     }
 
     /**

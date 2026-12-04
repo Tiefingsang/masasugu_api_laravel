@@ -129,6 +129,20 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 
+    // ═══ LIVREURS ═══
+    Route::get('/companies/{id}/livreurs', [\App\Http\Controllers\Api\LivreurController::class, 'index']);
+    Route::post('/companies/{id}/livreurs', [\App\Http\Controllers\Api\LivreurController::class, 'store']);
+    Route::delete('/companies/{id}/livreurs/{livreurId}', [\App\Http\Controllers\Api\LivreurController::class, 'destroy']);
+
+    // ═══ COMMANDES LIVREUR ═══
+    Route::get('/livreur/orders', [\App\Http\Controllers\Api\LivreurController::class, 'myDeliveries']);
+    Route::get('/livreur/orders/{id}', [\App\Http\Controllers\Api\LivreurController::class, 'showDelivery']);
+    Route::put('/livreur/orders/{id}/status', [\App\Http\Controllers\Api\LivreurController::class, 'updateDeliveryStatus']);
+
+    // ═══ ASSIGNER LIVREUR (vendeur) ═══
+    Route::put('/orders/{id}/assign-livreur', [OrderController::class, 'assignLivreur']);
+
+
 
     // Video upload route
     Route::post('/products/{id}/video', [ProductController::class, 'uploadVideo']);
@@ -210,6 +224,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/user', [OrderController::class, 'index']);
+    Route::put('/orders/{id}/delivery', [OrderController::class, 'updateDelivery']);
 
     // Récupérer les commandes pour un magasin spécifique
     Route::get('/companies/{company}/orders', [OrderController::class, 'getShopOrders']);

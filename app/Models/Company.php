@@ -138,4 +138,10 @@ class Company extends Model
         }
         return null;
     }
+
+    public function livreurs()
+    {
+        return $this->belongsToMany(User::class, 'company_livreur')
+            ->withTimestamps();
+    }
 }
