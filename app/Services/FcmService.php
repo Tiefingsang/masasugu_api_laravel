@@ -28,39 +28,45 @@ class FcmService
      * 📤 Envoyer une notification générique à un utilisateur
      */
     public function sendToUser($user, string $title, string $body, array $data = []): bool
-    {
-        if (empty($user->fcm_token)) {
-            Log::warning("User {$user->id} sans token FCM");
-            return false;
-        }
-
-        try {
-            $stringData = array_map(fn($v) => (string) $v, $data);
-
-            $message = CloudMessage::new()
-                ->withToken($user->fcm_token)
-                ->withNotification(Notification::create($title, $body))
-                ->withData($stringData)
-                ->withAndroidConfig(
-                    AndroidConfig::fromArray([
-                        'priority' => 'high',
-                        'notification' => [
-                            'channel_id'   => 'masasugu_high_importance',
-                            'sound'        => 'default',
-                            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
-                        ],
-                    ])
-                );
-
-            $this->messaging->send($message);
-
-            Log::info("FCM envoye a user {$user->id}", ['title' => $title]);
-            return true;
-        } catch (\Exception $e) {
-            Log::error("FCM erreur: " . $e->getMessage(), ['user_id' => $user->id]);
-            return false;
-        }
+{
+    if (empty($user->fcm_token)) {
+        Log::warning("User {$user->id} sans token FCM");
+        return false;
     }
+
+    try {
+        $stringData = array_map(fn($v) => (string) $v, $data);
+
+        $message = CloudMessage::new()
+            ->withToken($user->fcm_token)
+            ->withNotification(Notification::create($title, $body))
+            ->withData($stringData)
+            ->withAndroidConfig(
+                AndroidConfig::fromArray([
+                    'priority' => 'high',
+                    'notification' => [
+                        'channel_id'   => 'masasugu_high_importance',
+                        'sound'        => 'default',
+                        'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
+                    ],
+                ])
+            );
+
+        $this->messaging->send($message);
+        Log::info("FCM envoye a user {$user->id}", ['title' => $title]);
+        return true;
+    } catch (\Kreait\Firebase\Exception\Messaging\NotFound $e) {
+        // ✅ Token invalide → on le supprime
+        Log::warning("FCM token invalide pour user {$user->id} — suppression", [
+            'error' => $e->getMessage(),
+        ]);
+        $user->update(['fcm_token' => null]);
+        return false;
+    } catch (\Exception $e) {
+        Log::error("FCM erreur: " . $e->getMessage(), ['user_id' => $user->id]);
+        return false;
+    }
+}
 
 
 
