@@ -298,36 +298,64 @@ class OrderController extends Controller
     //     return response()->json(['orders' => $orders]);
     // }
 
+    // public function index(Request $request)
+    // {
+    //     $user = Auth::user();
+    //     if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+    //     $orders = Order::with(['items.product', 'user']) // ✅ ajouter 'user'
+    //         ->where('user_id', $user->id)
+    //         ->orderBy('created_at', 'desc')
+    //         ->get();
+
+    //     return response()->json(['orders' => $orders]);
+    // }
+
     public function index(Request $request)
-    {
-        $user = Auth::user();
-        if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+{
+    $user = Auth::user();
+    if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
 
-        $orders = Order::with(['items.product', 'user']) // ✅ ajouter 'user'
-            ->where('user_id', $user->id)
-            ->orderBy('created_at', 'desc')
-            ->get();
+    $orders = Order::with(['items.product', 'user', 'livreur']) // ✅ Ajouter 'livreur'
+        ->where('user_id', $user->id)
+        ->orderBy('created_at', 'desc')
+        ->get();
 
-        return response()->json(['orders' => $orders]);
-    }
+    return response()->json(['orders' => $orders]);
+}
+
+public function getShopOrders($companyId)
+{
+    $user = Auth::user();
+    if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+    $orders = Order::whereHas('items', function ($query) use ($companyId) {
+            $query->where('company_id', $companyId);
+        })
+        ->with(['items.product', 'user', 'livreur']) // ✅ Ajouter 'livreur'
+        ->orderBy('created_at', 'desc')
+        ->get();
+
+    return response()->json(['orders' => $orders]);
+}
 
     // ═══════════════════════════════════════════════════════════
     // 📋 COMMANDES D'UNE BOUTIQUE (vendeur)
     // ═══════════════════════════════════════════════════════════
-    public function getShopOrders($companyId)
-    {
-        $user = Auth::user();
-        if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+    // public function getShopOrders($companyId)
+    // {
+    //     $user = Auth::user();
+    //     if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
 
-        $orders = Order::whereHas('items', function ($query) use ($companyId) {
-                $query->where('company_id', $companyId);
-            })
-            ->with(['items.product', 'user'])
-            ->orderBy('created_at', 'desc')
-            ->get();
+    //     $orders = Order::whereHas('items', function ($query) use ($companyId) {
+    //             $query->where('company_id', $companyId);
+    //         })
+    //         ->with(['items.product', 'user'])
+    //         ->orderBy('created_at', 'desc')
+    //         ->get();
 
-        return response()->json(['orders' => $orders]);
-    }
+    //     return response()->json(['orders' => $orders]);
+    // }
 
     public function updateStatus(Request $request, $id)
     {
@@ -671,9 +699,9 @@ public function assignLivreur(Request $request, $id)
     $user = Auth::user();
     if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
 
-    $order = Order::with(['items.product', 'company'])->findOrFail($id);
+    $order = Order::with(['items.product'])->findOrFail($id);
 
-    // ✅ Vérifier que l'utilisateur est le vendeur de la commande
+    // ✅ Vérifier que l'utilisateur est le vendeur
     $isSeller = $order->items->contains('seller_id', $user->id);
     $isAdmin = $user->role === 'admin';
 
@@ -697,10 +725,16 @@ public function assignLivreur(Request $request, $id)
         ], 400);
     }
 
-    // ✅ Assigner
+    // ✅ Assigner et sauvegarder
     $order->livreur_id = $livreur->id;
     $order->assigned_at = now();
-    $order->save();
+    $saved = $order->save();
+
+    \Log::info('🛵 assignLivreur', [
+        'order_id' => $order->id,
+        'livreur_id' => $livreur->id,
+        'saved' => $saved,
+    ]);
 
     // 🔔 Notifier le livreur
     try {
@@ -711,12 +745,8 @@ public function assignLivreur(Request $request, $id)
             "La commande #{$order->id} est prête à être livrée.",
             ['type' => 'delivery_assigned', 'order_id' => (string) $order->id]
         );
-        Log::info('✅ Notification livreur envoyée', [
-            'order_id' => $order->id,
-            'livreur_id' => $livreur->id,
-        ]);
     } catch (\Exception $e) {
-        Log::warning('⚠️ Erreur FCM livreur', ['error' => $e->getMessage()]);
+        \Log::warning('⚠️ Erreur FCM livreur', ['error' => $e->getMessage()]);
     }
 
     return response()->json([

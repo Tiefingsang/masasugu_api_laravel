@@ -52,6 +52,8 @@ class Order extends Model
         return $this->belongsTo(User::class, 'livreur_id');
     }
 
+
+
     /**
      * Relation : une commande a plusieurs articles
      */
