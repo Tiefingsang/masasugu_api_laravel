@@ -62,6 +62,9 @@ class FcmService
         }
     }
 
+
+
+
     public function sendToUsers($users, string $title, string $body, array $data = []): void
     {
         foreach ($users as $user) {
@@ -244,4 +247,37 @@ class FcmService
 
         return $count;
     }
+
+
+    /**
+ * 🛵 Livraison assignée → destinataire : LIVREUR
+ */
+public function notifyDeliveryAssigned($order, $livreur): bool
+{
+    try {
+        return $this->sendToUser(
+            $livreur,
+            '🛵 Nouvelle livraison assignée',
+            "Commande #{$order->id} — {$order->customer_name} — {$order->customer_address}",
+            [
+                'type'          => 'delivery_assigned',
+                'order_id'      => (string) $order->id,
+                'reference'     => '#' . $order->id,
+                'customer_name' => (string) ($order->customer_name ?? ''),
+                'customer_phone'=> (string) ($order->customer_phone ?? ''),
+                'customer_address' => (string) ($order->customer_address ?? ''),
+                'customer_city' => (string) ($order->customer_city ?? ''),
+                'total'         => (string) $order->total,
+                'status'        => $order->status,
+            ]
+        );
+    } catch (\Exception $e) {
+        Log::warning("FCM notifyDeliveryAssigned error", [
+            'order_id' => $order->id,
+            'livreur_id' => $livreur->id,
+            'error' => $e->getMessage(),
+        ]);
+        return false;
+    }
+}
 }

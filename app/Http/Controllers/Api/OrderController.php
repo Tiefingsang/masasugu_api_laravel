@@ -699,6 +699,7 @@ public function assignLivreur(Request $request, $id)
     $user = Auth::user();
     if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
 
+    // ✅ Charger les relations nécessaires
     $order = Order::with(['items.product'])->findOrFail($id);
 
     // ✅ Vérifier que l'utilisateur est le vendeur
@@ -736,15 +737,14 @@ public function assignLivreur(Request $request, $id)
         'saved' => $saved,
     ]);
 
-    // 🔔 Notifier le livreur
+    // 🔔 Notifier le livreur via la méthode dédiée
     try {
         $fcm = new FcmService();
-        $fcm->sendToUser(
-            $livreur,
-            "Nouvelle livraison assignée 🛵",
-            "La commande #{$order->id} est prête à être livrée.",
-            ['type' => 'delivery_assigned', 'order_id' => (string) $order->id]
-        );
+        $fcm->notifyDeliveryAssigned($order->load('items.product'), $livreur);
+        \Log::info('✅ Notification livreur envoyée', [
+            'order_id' => $order->id,
+            'livreur_id' => $livreur->id,
+        ]);
     } catch (\Exception $e) {
         \Log::warning('⚠️ Erreur FCM livreur', ['error' => $e->getMessage()]);
     }
