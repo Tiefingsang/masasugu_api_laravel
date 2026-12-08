@@ -39,6 +39,8 @@ class Company extends Model
         'contact_email',
         'contact_phone',
         'shop_category_id',
+        'qr_code',
+        'qr_code_url',
     ];
 
     //  Un seul $casts, fusionné
@@ -122,6 +124,35 @@ class Company extends Model
         }
 
         return 'https://api.masasugu.com/storage/' . ltrim($this->banner, '/');
+    }
+
+    /**
+    * Génère le QR Code (URL vers la boutique)
+    */
+    public function generateQrCode(): string
+    {
+        $shopUrl = "https://masasugu.com/shop/{$this->slug}";
+        $this->qr_code_url = $shopUrl;
+
+        $qrImage = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('png')
+            ->size(400)
+            ->margin(2)
+            ->errorCorrection('H')
+            ->generate($shopUrl);
+
+        $filename = "qr_shops/{$this->id}_{$this->slug}.png";
+        \Storage::disk('public')->put($filename, $qrImage);
+
+        $this->qr_code = $filename;
+        $this->save();
+
+        return $filename;
+    }
+
+    public function getQrCodeUrlAttribute(): ?string
+    {
+        if (!$this->qr_code) return null;
+        return asset('storage/' . $this->qr_code);
     }
 
     /**

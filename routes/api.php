@@ -80,6 +80,9 @@ Route::post('/auth/google', [\App\Http\Controllers\Api\AuthController::class, 'g
     // ═══════════════════════════════════════════════
 
 
+    //  Public (scan sans auth)
+Route::get('/shops/slug/{slug}', [ShopController::class, 'getShopBySlug']);
+
 
 Route::post('/forgot-password', [\App\Http\Controllers\Api\AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [\App\Http\Controllers\Api\AuthController::class, 'resetPassword']);
@@ -128,6 +131,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 
+    Route::post('/shops/{id}/regenerate-qr', [ShopController::class, 'regenerateQrCode']);
 
     // ═══ LIVREURS ═══
     Route::get('/companies/{id}/livreurs', [\App\Http\Controllers\Api\LivreurController::class, 'index']);

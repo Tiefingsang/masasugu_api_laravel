@@ -51,7 +51,96 @@ class ShopController extends Controller
     }
 
 
-   public function store(Request $request)
+//    public function store(Request $request)
+// {
+//     $validator = Validator::make($request->all(), [
+//         'user_id'       => 'required|integer|exists:users,id',
+//         'name'          => 'required|string|max:255',
+//         'category_id'   => 'nullable|integer|exists:categories,id',
+//         'contact_email' => 'nullable|email|max:255',
+//         'contact_phone' => 'nullable|string|max:50',
+//         'country'       => 'nullable|string|max:100',
+//         'address'       => 'nullable|string|max:255',
+//         'website'       => 'nullable|string|max:255',
+
+//         // ✅ Logo en fichier (plus en string)
+//         'logo'                     => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+
+//         // 🆕 Nouveaux champs
+//         'is_factory'               => 'nullable|boolean',
+//         'banner'                   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+//         'certification_documents'  => 'nullable|array',
+//         'certification_documents.*'=> 'file|mimes:pdf,jpeg,png,jpg|max:10240',
+//     ]);
+
+//     if ($validator->fails()) {
+//         return response()->json([
+//             'errors' => $validator->errors()
+//         ], 422);
+//     }
+
+//     // 🔎 Vérifier si l'utilisateur a déjà une boutique
+//     $existingShop = Company::where('user_id', $request->user_id)->first();
+//     if ($existingShop) {
+//         return response()->json([
+//             'message' => 'Cet utilisateur possède déjà une boutique.',
+//             'shop' => $existingShop
+//         ], 409);
+//     }
+
+//     // 🏪 Créer la boutique
+//     $shop = Company::create([
+//         'user_id'       => $request->user_id,
+//         'name'          => $request->name,
+//         'country'       => $request->country,
+//         'address'       => $request->address,
+//         'website'       => $request->website,
+//         'is_verified'   => false,
+//         'contact_email' => $request->contact_email,
+//         'contact_phone' => $request->contact_phone,
+//         'is_factory'    => $request->is_factory ?? false,
+//     ]);
+
+//     // ✅ Mettre à jour l'utilisateur
+//     $user = \App\Models\User::find($request->user_id);
+//     if ($user) {
+//         $user->update([
+//             'role' => 'seller',
+//             'company_id' => $shop->id,
+//         ]);
+//     }
+
+//     // ✅ Upload logo
+//     if ($request->hasFile('logo')) {
+//         $shop->update([
+//             'logo' => $request->file('logo')->store('logos', 'public'),
+//         ]);
+//     }
+
+//     // ✅ Upload bannière
+//     if ($request->hasFile('banner')) {
+//         $shop->update([
+//             'banner' => $request->file('banner')->store('companies/banners', 'public'),
+//         ]);
+//     }
+
+//     // ✅ Upload documents de certification
+//     if ($request->hasFile('certification_documents')) {
+//         $docs = [];
+//         foreach ($request->file('certification_documents') as $file) {
+//             $docs[] = $file->store('companies/certifications', 'public');
+//         }
+//         $shop->update(['certification_documents' => $docs]);
+//     }
+
+//     return response()->json([
+//         'message' => 'Boutique créée avec succès 🎉',
+//         'shop' => $shop->fresh()->load('user'),
+//         'user' => $user,
+//     ], 201);
+// }
+
+public function store(Request $request)
 {
     $validator = Validator::make($request->all(), [
         'user_id'       => 'required|integer|exists:users,id',
@@ -63,12 +152,9 @@ class ShopController extends Controller
         'address'       => 'nullable|string|max:255',
         'website'       => 'nullable|string|max:255',
 
-        // ✅ Logo en fichier (plus en string)
-        'logo'                     => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-
-        // 🆕 Nouveaux champs
+        'logo'                     => 'nullable|image|mimes:jpeg,png,jpg,webp|max:50120',
         'is_factory'               => 'nullable|boolean',
-        'banner'                   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+        'banner'                   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:50120',
         'certification_documents'  => 'nullable|array',
         'certification_documents.*'=> 'file|mimes:pdf,jpeg,png,jpg|max:10240',
     ]);
@@ -89,6 +175,7 @@ class ShopController extends Controller
     }
 
     // 🏪 Créer la boutique
+    // ✅ Le QR Code est généré automatiquement par CompanyObserver (événement `created`)
     $shop = Company::create([
         'user_id'       => $request->user_id,
         'name'          => $request->name,
@@ -133,9 +220,12 @@ class ShopController extends Controller
         $shop->update(['certification_documents' => $docs]);
     }
 
+    // ✅ Recharger la boutique pour inclure le QR Code généré par l'Observer
+    $shop = $shop->fresh()->load('user');
+
     return response()->json([
         'message' => 'Boutique créée avec succès 🎉',
-        'shop' => $shop->fresh()->load('user'),
+        'shop' => $shop,
         'user' => $user,
     ], 201);
 }
@@ -396,6 +486,51 @@ class ShopController extends Controller
         ]);
     }
 
+    public function regenerateQrCode($id)
+    {
+        $user = Auth::user();
+        if (!$user) return response()->json(['message' => 'Non authentifié'], 401);
+
+        $company = Company::findOrFail($id);
+
+        if ($company->user_id !== $user->id && $user->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisé'], 403);
+        }
+
+        try {
+            $company->generateQrCode();
+            return response()->json([
+                'success' => true,
+                'message' => 'QR Code régénéré',
+                'qr_code_url' => $company->qr_code_url,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    /**
+     * Récupérer une boutique par son slug (public, sans auth)
+     */
+    public function getShopBySlug($slug)
+    {
+        $company = Company::with(['user', 'products' => function ($q) {
+            $q->where('is_available', 1)->latest()->limit(20);
+        }])->where('slug', $slug)->first();
+
+        if (!$company) {
+            return response()->json(['message' => 'Boutique introuvable'], 404);
+        }
+
+        return response()->json([
+            'shop' => $company,
+            'qr_code_url' => $company->qr_code_url,
+        ]);
+    }
 
     public function deleteCertificationDocument(Request $request, $id)
     {
